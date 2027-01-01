@@ -569,6 +569,7 @@ def setup_page() -> None:
             content: ""; height: 1px; flex: 1;
             background: linear-gradient(90deg, transparent, rgba(197,119,150,.35), transparent);
         }
+        .st-key-chat_history { border-radius: 20px; }
         .chat-message-row { display: flex; margin: .35rem 0 .15rem; }
         .chat-message-row--mine { justify-content: flex-end; }
         .chat-message-row--theirs { justify-content: flex-start; }
@@ -1505,55 +1506,56 @@ def render_chat() -> None:
 
     sender = st.text_input("Tên hiển thị", value=st.session_state.sender)
     sender_name = sender.strip() or DEFAULT_SENDER
-    if not messages:
-        st.info("Chưa có tin nhắn nào. Hãy gửi lời nhắn đầu tiên 💌")
+    with st.container(height=400, border=True, key="chat_history"):
+        if not messages:
+            st.info("Chưa có tin nhắn nào. Hãy gửi lời nhắn đầu tiên 💌")
 
-    last_date_label: str | None = None
-    for index in range(len(messages) - 1, -1, -1):
-        item = messages[index]
-        date_label, time_label = format_message_timestamp(item["created_at"])
-        if date_label != last_date_label:
+        last_date_label: str | None = None
+        for index in range(len(messages) - 1, -1, -1):
+            item = messages[index]
+            date_label, time_label = format_message_timestamp(item["created_at"])
+            if date_label != last_date_label:
+                st.markdown(
+                    f'<div class="chat-day-divider"><span>{escape(date_label)}</span></div>',
+                    unsafe_allow_html=True,
+                )
+                last_date_label = date_label
+
+            is_mine = item["sender"].casefold() == sender_name.casefold()
+            alignment = "mine" if is_mine else "theirs"
+            avatar = "💌" if is_mine else "🌷"
+            safe_text = escape(item["text"]).replace("\n", "<br>")
+            time_markup = (
+                f'<div class="chat-message-time">{escape(time_label)}</div>'
+                if time_label
+                else ""
+            )
             st.markdown(
-                f'<div class="chat-day-divider"><span>{escape(date_label)}</span></div>',
+                f'<div class="chat-message-row chat-message-row--{alignment}">'
+                f'<article class="chat-message-bubble chat-message-bubble--{alignment}">'
+                f'<div class="chat-message-header"><span class="chat-message-avatar">{avatar}</span>'
+                f'<span>{escape(item["sender"])}</span></div>'
+                f'<div class="chat-message-text">{safe_text}</div>{time_markup}'
+                "</article></div>",
                 unsafe_allow_html=True,
             )
-            last_date_label = date_label
 
-        is_mine = item["sender"].casefold() == sender_name.casefold()
-        alignment = "mine" if is_mine else "theirs"
-        avatar = "💌" if is_mine else "🌷"
-        safe_text = escape(item["text"]).replace("\n", "<br>")
-        time_markup = (
-            f'<div class="chat-message-time">{escape(time_label)}</div>'
-            if time_label
-            else ""
-        )
-        st.markdown(
-            f'<div class="chat-message-row chat-message-row--{alignment}">'
-            f'<article class="chat-message-bubble chat-message-bubble--{alignment}">'
-            f'<div class="chat-message-header"><span class="chat-message-avatar">{avatar}</span>'
-            f'<span>{escape(item["sender"])}</span></div>'
-            f'<div class="chat-message-text">{safe_text}</div>{time_markup}'
-            "</article></div>",
-            unsafe_allow_html=True,
-        )
-
-        heart_count = item["heart_count"]
-        reaction_columns = st.columns([5, 1] if is_mine else [1, 5])
-        reaction_column = reaction_columns[1] if is_mine else reaction_columns[0]
-        with reaction_column:
-            if st.button(
-                f"💗 {heart_count}" if heart_count else "💗 Thả tim",
-                key=f"chat_heart_{index}",
-                help="Gửi thêm một trái tim",
-            ):
-                item["heart_count"] = heart_count + 1
-                try:
-                    save_messages_to_github(messages)
-                    st.session_state.messages = messages
-                    st.rerun()
-                except StorageError as error:
-                    st.error(f"Không thể lưu lượt thả tim: {error}")
+            heart_count = item["heart_count"]
+            reaction_columns = st.columns([5, 1] if is_mine else [1, 5])
+            reaction_column = reaction_columns[1] if is_mine else reaction_columns[0]
+            with reaction_column:
+                if st.button(
+                    f"💗 {heart_count}" if heart_count else "💗 Thả tim",
+                    key=f"chat_heart_{index}",
+                    help="Gửi thêm một trái tim",
+                ):
+                    item["heart_count"] = heart_count + 1
+                    try:
+                        save_messages_to_github(messages)
+                        st.session_state.messages = messages
+                        st.rerun()
+                    except StorageError as error:
+                        st.error(f"Không thể lưu lượt thả tim: {error}")
 
     message = st.chat_input("Viết tin nhắn...")
     if message and message.strip():
