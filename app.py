@@ -618,6 +618,20 @@ def github_token() -> str:
     return os.getenv("GITHUB_TOKEN") or configured_secret("GITHUB_TOKEN")
 
 
+def github_headers(accept: str = "application/vnd.github+json") -> dict[str, str]:
+    token = github_token()
+    if not token:
+        raise StorageError(
+            "Chưa cấu hình GITHUB_TOKEN nên album chỉ được lưu tạm trên máy chủ."
+        )
+    return {
+        "Accept": accept,
+        "Authorization": f"Bearer {token}",
+        "User-Agent": "python-app-album",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+
+
 def github_setting(name: str, default: str = "") -> str:
     value = os.getenv(name)
     if value:
@@ -626,20 +640,9 @@ def github_setting(name: str, default: str = "") -> str:
 
 
 def github_request(url: str, method: str = "GET", **kwargs) -> dict | list:
-    token = github_token()
-    if not token:
-        raise StorageError(
-            "Chưa cấu hình GITHUB_TOKEN nên album chỉ được lưu tạm trên máy chủ."
-        )
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "Authorization": f"Bearer {token}",
-        "User-Agent": "python-app-album",
-        "X-GitHub-Api-Version": "2022-11-28",
-    }
     body = kwargs.get("body")
     allow_not_found = kwargs.get("allow_not_found", False)
-    request = Request(url, data=body, headers=headers, method=method)
+    request = Request(url, data=body, headers=github_headers(), method=method)
     try:
         with urlopen(request, timeout=30) as response:
             return json.loads(response.read().decode("utf-8")) if response.length else {}
@@ -651,6 +654,22 @@ def github_request(url: str, method: str = "GET", **kwargs) -> dict | list:
         raise StorageError(f"GitHub từ chối thao tác lưu album (HTTP {error.code}).") from error
     except URLError as error:
         raise StorageError("Không thể kết nối GitHub để lưu album.") from error
+
+
+def github_download(url: str) -> bytes:
+    request = Request(
+        url,
+        headers=github_headers("application/vnd.github.raw+json"),
+    )
+    try:
+        with urlopen(request, timeout=30) as response:
+            return response.read()
+    except HTTPError as error:
+        raise StorageError(
+            f"GitHub từ chối tải tệp album (HTTP {error.code})."
+        ) from error
+    except URLError as error:
+        raise StorageError("Không thể kết nối GitHub để tải tệp album.") from error
 
 
 def local_album_photos() -> list[Path]:
@@ -768,9 +787,12 @@ def sync_album_from_github() -> None:
         if entry.get("type") != "file" or not entry.get("name"):
             continue
         content = github_request(entry["url"])
-        if not isinstance(content, dict) or content.get("encoding") != "base64":
+        if not isinstance(content, dict):
             raise StorageError(f"Không đọc được ảnh {entry['name']} từ GitHub.")
-        decoded = base64.b64decode(content["content"].replace("\n", ""))
+        if content.get("encoding") == "base64":
+            decoded = base64.b64decode(content["content"].replace("\n", ""))
+        else:
+            decoded = github_download(entry["url"])
         if entry["name"] == ALBUM_METADATA_NAME:
             ALBUM_METADATA_PATH.write_bytes(decoded)
         else:
