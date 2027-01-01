@@ -29,6 +29,21 @@ ALBUM_METADATA_PATH = ALBUM_DIR / ALBUM_METADATA_NAME
 DEFAULT_RECIPIENT = "em bé yêu"
 DEFAULT_SENDER = "anh"
 WEB_APP_URL = "https://python-app-yvizhlrbdgju5xsqc3wdwf.streamlit.app"
+CONSTELLATION_POSITIONS = (
+    (2, 3),
+    (1, 2), (1, 4),
+    (0, 2), (0, 4),
+    (1, 1), (1, 5),
+    (2, 2), (2, 4),
+    (0, 1), (0, 5),
+    (1, 0), (1, 6),
+    (2, 1), (2, 5),
+    (2, 0), (2, 6),
+    (3, 1), (3, 5),
+    (3, 2), (3, 4), (3, 3),
+    (4, 2), (4, 4), (4, 3),
+    (5, 3),
+)
 DEFAULT_MESSAGE = (
     "Cảm ơn em vì đã bước vào cuộc đời anh và làm cho những ngày bình thường "
     "trở nên ấm áp, ý nghĩa hơn. Anh chúc em luôn giữ được sự dịu dàng, bản lĩnh "
@@ -173,48 +188,6 @@ def build_fireworks() -> str:
             )
         fireworks.append("</span>")
     return f'<div class="fireworks-overlay" aria-hidden="true">{"".join(fireworks)}</div>'
-
-
-def build_memory_constellation(photo_count: int, selected_index: int | None) -> str:
-    star_count = max(12, photo_count)
-    points = []
-    for index in range(star_count):
-        angle = math.tau * index / star_count
-        x = 320 + 245 * math.sin(angle) ** 3
-        heart_curve = (
-            13 * math.cos(angle)
-            - 5 * math.cos(2 * angle)
-            - 2 * math.cos(3 * angle)
-            - math.cos(4 * angle)
-        ) / 17
-        y = 168 - 145 * heart_curve
-        points.append((x, y))
-
-    outline = " ".join(f"{x:.1f},{y:.1f}" for x, y in points + [points[0]])
-    stars = []
-    for index, (x, y) in enumerate(points):
-        if index < photo_count:
-            class_name = "constellation-star memory-star"
-            if index == selected_index:
-                class_name += " selected-star"
-        else:
-            class_name = "constellation-star distant-star"
-        stars.append(
-            f'<text class="{class_name}" x="{x:.1f}" y="{y:.1f}">✦</text>'
-        )
-
-    return (
-        '<div class="constellation-card">'
-        '<div class="constellation-sky">'
-        '<div class="constellation-label">✧ TẤM BẢN ĐỒ CỦA CHÚNG MÌNH ✧</div>'
-        '<svg class="constellation-map" viewBox="0 0 640 360" role="img" '
-        'aria-label="Chòm sao hình trái tim được kết từ những kỷ niệm">'
-        f'<polyline class="constellation-outline" points="{outline}" />'
-        f'{"".join(stars)}'
-        '</svg>'
-        f'<div class="constellation-count">{photo_count} ngôi sao kỷ niệm</div>'
-        '</div></div>'
-    )
 
 
 def setup_page() -> None:
@@ -441,46 +414,35 @@ def setup_page() -> None:
             backdrop-filter: blur(8px);
         }
         .new-year-signature { margin-top: 1.2rem; color: #ffd98a; font-weight: 700; }
-        .constellation-card {
-            overflow: hidden; margin: .8rem 0 1.1rem; border: 1px solid rgba(255,255,255,.18);
-            border-radius: 28px; background: #101a39;
-            box-shadow: 0 22px 55px rgba(27,30,73,.18);
-        }
-        .constellation-sky {
-            position: relative; overflow: hidden; padding: 1.1rem 1rem .8rem;
+        .st-key-constellation_scene {
+            overflow: hidden; padding: 1.25rem 1rem; border: 1px solid rgba(255,255,255,.18);
+            border-radius: 28px;
             background:
-                radial-gradient(circle at 50% 43%, rgba(86,102,174,.38), transparent 40%),
+                radial-gradient(circle at 50% 40%, rgba(86,102,174,.38), transparent 42%),
                 radial-gradient(circle at 16% 18%, rgba(243,192,114,.12) 0 1px, transparent 2px),
                 radial-gradient(circle at 84% 23%, rgba(255,255,255,.65) 0 1px, transparent 2px),
                 radial-gradient(circle at 25% 76%, rgba(255,255,255,.55) 0 1px, transparent 2px),
                 linear-gradient(145deg, #121a3b, #1d214b 58%, #302144);
+            box-shadow: 0 22px 55px rgba(27,30,73,.18);
         }
         .constellation-label {
-            color: #d7d9ff; text-align: center; font-size: .73rem;
-            font-weight: 800; letter-spacing: .16em;
+            margin-bottom: .5rem; color: #d7d9ff; text-align: center;
+            font-size: .73rem; font-weight: 800; letter-spacing: .16em;
         }
-        .constellation-map { display: block; width: min(100%, 720px); margin: .2rem auto 0; }
-        .constellation-outline {
-            fill: none; stroke: rgba(165,183,255,.45); stroke-width: 1.5;
-            stroke-dasharray: 2 9; stroke-linecap: round; stroke-linejoin: round;
-            filter: drop-shadow(0 0 5px rgba(145,169,255,.45));
+        .constellation-prompt, .constellation-empty {
+            color: #e2e4ff; text-align: center; font-size: .9rem;
         }
-        .constellation-star {
-            text-anchor: middle; dominant-baseline: central; font-size: 19px;
-            fill: #637094; opacity: .65;
+        .st-key-constellation_scene div.stButton > button {
+            width: 48px; min-width: 48px; height: 48px; min-height: 48px;
+            padding: 0; border: 1px solid rgba(255,226,164,.28); border-radius: 50%;
+            color: #ffda83; font-size: 1.55rem;
+            background: radial-gradient(circle, rgba(255,220,136,.2), rgba(75,91,151,.75));
+            box-shadow: 0 0 16px rgba(132,157,255,.24);
         }
-        .memory-star { fill: #ffda83; opacity: .95; filter: drop-shadow(0 0 7px #ffc852); }
-        .selected-star {
-            fill: #fff6cf; font-size: 29px; opacity: 1;
-            filter: drop-shadow(0 0 9px #fff3ae) drop-shadow(0 0 18px #ffbd51);
-            animation: star-pulse 1.35s ease-in-out infinite alternate;
-        }
-        .distant-star { animation: star-twinkle 2.8s ease-in-out infinite alternate; }
-        .constellation-count { color: #d7d9ff; text-align: center; font-size: .82rem; }
-        div[data-testid="stMainBlockContainer"]:has(.constellation-card) div.stButton > button {
-            border-color: rgba(255,226,164,.28);
-            background: linear-gradient(135deg, #56689f, #313d71);
-            box-shadow: 0 7px 18px rgba(23,31,76,.2);
+        .st-key-constellation_scene div.stButton > button:hover {
+            transform: scale(1.16); color: #fff6cf;
+            background: radial-gradient(circle, rgba(255,244,183,.55), rgba(107,121,185,.86));
+            box-shadow: 0 0 22px rgba(255,214,124,.6);
         }
         .memory-preview {
             height: 100%; padding: 1.35rem; border: 1px solid rgba(141,49,88,.12);
@@ -490,8 +452,6 @@ def setup_page() -> None:
         .memory-preview h3 { margin-top: 0; }
         .memory-date { color: #76566a; font-weight: 600; }
         .memory-filename { color: #9a8892; font-size: .75rem; overflow-wrap: anywhere; }
-        @keyframes star-pulse { from { transform: scale(.88); } to { transform: scale(1.2); } }
-        @keyframes star-twinkle { from { opacity: .25; } to { opacity: .85; } }
         @keyframes rocket-rise {
             0%, 5% { transform: translateY(0); opacity: 0; height: 0; }
             10% { opacity: 1; height: 82px; }
@@ -559,10 +519,11 @@ def setup_page() -> None:
             .opening-stage { min-height: 56vh; border-radius: 24px; }
             .new-year-page { min-height: 440px; border-radius: 24px; padding: 1.25rem; }
             .new-year-intro { font-size: .95rem; }
-            .constellation-card { border-radius: 22px; }
-            .constellation-sky { padding: .9rem .35rem .7rem; }
-            .constellation-star { font-size: 16px; }
-            .selected-star { font-size: 24px; }
+            .st-key-constellation_scene { padding: .9rem .3rem; border-radius: 22px; }
+            .st-key-constellation_scene div.stButton > button {
+                width: 38px; min-width: 38px; height: 38px; min-height: 38px;
+                font-size: 1.25rem;
+            }
             .memory-preview { padding: 1rem; margin-top: .75rem; }
             div[data-testid="stRadio"] div[role="radiogroup"] { border-radius: 14px; }
         }
@@ -1169,7 +1130,7 @@ def render_album() -> None:
 
 def render_memory_constellation() -> None:
     st.header("✨ Chòm sao kỷ niệm")
-    st.caption("Mỗi ngôi sao là một khoảnh khắc của chúng mình. Chạm để mở lại nhé.")
+    st.caption("Mỗi ngôi sao là một khoảnh khắc của chúng mình. Chạm vào sao để mở ảnh nhé.")
 
     metadata_by_photo = st.session_state.photo_metadata
     memories = sorted(
@@ -1186,30 +1147,79 @@ def render_memory_constellation() -> None:
         (index for index, photo in enumerate(memories) if photo.name == selected_name),
         None,
     )
-    if memories and selected_index is None:
-        selected_index = 0
-        st.session_state.selected_memory = memories[0].name
 
-    st.markdown(
-        build_memory_constellation(len(memories), selected_index),
-        unsafe_allow_html=True,
-    )
-    if not memories:
-        st.info("Chòm sao đang chờ những kỷ niệm đầu tiên của chúng mình ✨")
+    with st.container(key="constellation_scene"):
+        st.markdown(
+            '<div class="constellation-label">✧ TẤM BẢN ĐỒ CỦA CHÚNG MÌNH ✧</div>',
+            unsafe_allow_html=True,
+        )
+        if not memories:
+            st.markdown(
+                '<div class="constellation-empty">Chòm sao đang chờ những kỷ niệm đầu tiên '
+                "của chúng mình ✨<br>Thêm ảnh vào album để thắp sáng những ngôi sao nhé.</div>",
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown(
+                '<div class="constellation-prompt">Chạm vào một ngôi sao để mở kỷ niệm</div>',
+                unsafe_allow_html=True,
+            )
+            visible_count = min(len(memories), len(CONSTELLATION_POSITIONS))
+            positions = (
+                [(2, 3)]
+                if visible_count == 1
+                else CONSTELLATION_POSITIONS[:visible_count]
+            )
+            position_to_index = {
+                position: index for index, position in enumerate(positions)
+            }
+            for row_index in range(6):
+                columns = st.columns(7, gap="small")
+                for column_index, column in enumerate(columns):
+                    with column:
+                        memory_index = position_to_index.get(
+                            (row_index, column_index)
+                        )
+                        if memory_index is None:
+                            st.write("")
+                            continue
+                        photo = memories[memory_index]
+                        marker = "🌟" if memory_index == selected_index else "✦"
+                        caption = (
+                            metadata_by_photo.get(photo.name, {}).get("caption")
+                            or f"Kỷ niệm {memory_index + 1}"
+                        )
+                        if st.button(
+                            marker,
+                            key=f"memory_star_{photo.name}",
+                            help=f"Mở {caption}",
+                        ):
+                            st.session_state.selected_memory = photo.name
+                            st.rerun()
+
+            for memory_index in range(visible_count, len(memories)):
+                photo = memories[memory_index]
+                extra_columns = st.columns(3)
+                with extra_columns[(memory_index - visible_count) % 3]:
+                    caption = (
+                        metadata_by_photo.get(photo.name, {}).get("caption")
+                        or f"Kỷ niệm {memory_index + 1}"
+                    )
+                    marker = "🌟" if memory_index == selected_index else "✦"
+                    if st.button(
+                        f"{marker} Kỷ niệm {memory_index + 1}",
+                        key=f"memory_star_{photo.name}",
+                        help=f"Mở {caption}",
+                        use_container_width=True,
+                    ):
+                        st.session_state.selected_memory = photo.name
+                        st.rerun()
+            st.caption(f"{len(memories)} ngôi sao kỷ niệm")
+
+    if selected_index is None:
+        if memories:
+            st.info("Chạm vào một ngôi sao trong chòm sao để xem kỷ niệm ✨")
     else:
-        st.markdown("#### 🌟 Chọn một ngôi sao")
-        star_columns = st.columns(min(3, len(memories)))
-        for index, photo in enumerate(memories):
-            with star_columns[index % len(star_columns)]:
-                marker = "🌟" if index == selected_index else "✦"
-                if st.button(
-                    f"{marker} Kỷ niệm {index + 1}",
-                    key=f"memory_star_{photo.name}",
-                    use_container_width=True,
-                ):
-                    st.session_state.selected_memory = photo.name
-                    st.rerun()
-
         selected_photo = memories[selected_index]
         selected_metadata = metadata_by_photo.get(selected_photo.name, {})
         caption = selected_metadata.get("caption") or "Một khoảnh khắc đáng nhớ"
