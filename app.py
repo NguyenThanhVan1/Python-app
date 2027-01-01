@@ -9,6 +9,7 @@ import json
 import math
 import os
 from pathlib import Path
+from typing import TypedDict
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -45,6 +46,15 @@ CONSTELLATION_POSITIONS = (
     (4, 2), (4, 4), (4, 3),
     (5, 3),
 )
+
+
+class ChatMessage(TypedDict):
+    sender: str
+    text: str
+    created_at: str
+    heart_count: int
+
+
 DEFAULT_MESSAGE = (
     "Cảm ơn em vì đã bước vào cuộc đời anh và làm cho những ngày bình thường "
     "trở nên ấm áp, ý nghĩa hơn. Anh chúc em luôn giữ được sự dịu dàng, bản lĩnh "
@@ -551,6 +561,47 @@ def setup_page() -> None:
             background: rgba(255,255,255,.58);
         }
         [data-testid="stAlert"] { border-radius: 16px; }
+        .chat-day-divider {
+            display: flex; align-items: center; gap: .75rem; margin: 1.25rem 0 .8rem;
+            color: #a16b80; font-size: .72rem; font-weight: 800; letter-spacing: .04em;
+        }
+        .chat-day-divider::before, .chat-day-divider::after {
+            content: ""; height: 1px; flex: 1;
+            background: linear-gradient(90deg, transparent, rgba(197,119,150,.35), transparent);
+        }
+        .chat-message-row { display: flex; margin: .35rem 0 .15rem; }
+        .chat-message-row--mine { justify-content: flex-end; }
+        .chat-message-row--theirs { justify-content: flex-start; }
+        .chat-message-bubble {
+            max-width: min(78%, 620px); padding: .72rem .95rem .6rem;
+            border: 1px solid rgba(176,87,122,.13); color: #563746;
+            box-shadow: 0 7px 20px rgba(111,55,78,.07);
+            overflow-wrap: anywhere;
+        }
+        .chat-message-bubble--mine {
+            border-radius: 20px 20px 6px 20px;
+            background: linear-gradient(135deg, #ffeaf1, #f8dbe5);
+        }
+        .chat-message-bubble--theirs {
+            border-radius: 20px 20px 20px 6px;
+            background: linear-gradient(135deg, #fff, #fff7f9);
+        }
+        .chat-message-header {
+            display: flex; align-items: center; gap: .4rem; margin-bottom: .35rem;
+            color: #a24268; font-size: .75rem; font-weight: 800;
+        }
+        .chat-message-avatar { font-size: .95rem; }
+        .chat-message-text { white-space: pre-wrap; line-height: 1.65; }
+        .chat-message-time { margin-top: .38rem; color: #a47c8c; font-size: .66rem; text-align: right; }
+        div[class*="st-key-chat_heart_"] button {
+            min-height: 2rem; padding: .1rem .65rem; border: 1px solid rgba(201,78,120,.2);
+            border-radius: 999px; color: #a24268; background: rgba(255,244,248,.9);
+            font-size: .75rem;
+        }
+        div[class*="st-key-chat_heart_"] button:hover {
+            border-color: rgba(201,78,120,.42); color: #8d3158;
+            background: #ffe5ee; transform: translateY(-1px);
+        }
         @media (max-width: 700px) {
             .block-container { padding: 1rem .85rem 2.5rem; }
             .site-mark { gap: .6rem; padding: .7rem; }
@@ -576,6 +627,7 @@ def setup_page() -> None:
                 max-width: 38px !important; padding: 0 !important; font-size: 1.3rem !important;
             }
             .memory-preview { padding: 1rem; margin-top: .75rem; }
+            .chat-message-bubble { max-width: 88%; padding: .65rem .8rem .55rem; }
             div[data-testid="stRadio"] div[role="radiogroup"] { border-radius: 14px; }
         }
         @media (max-width: 480px) {
@@ -652,6 +704,27 @@ def go_to(page: str) -> None:
 
 def today_message() -> str:
     return DAILY_MESSAGES[date.today().toordinal() % len(DAILY_MESSAGES)]
+
+
+def format_message_timestamp(created_at: str) -> tuple[str, str]:
+    try:
+        message_datetime = datetime.fromisoformat(created_at)
+    except ValueError:
+        return "Ngày không xác định", ""
+    if message_datetime.tzinfo is None:
+        message_datetime = message_datetime.replace(tzinfo=VIETNAM_TIMEZONE)
+    else:
+        message_datetime = message_datetime.astimezone(VIETNAM_TIMEZONE)
+
+    message_date = message_datetime.date()
+    today = datetime.now(VIETNAM_TIMEZONE).date()
+    if message_date == today:
+        date_label = "Hôm nay"
+    elif message_date == today - timedelta(days=1):
+        date_label = "Hôm qua"
+    else:
+        date_label = message_date.strftime("%d/%m/%Y")
+    return date_label, message_datetime.strftime("%H:%M")
 
 
 def relationship_days(today: date | None = None) -> int:
@@ -802,7 +875,7 @@ def persist_photo_metadata(metadata: dict[str, dict[str, str]]) -> None:
         save_metadata_to_github(metadata)
 
 
-def load_messages_from_github() -> list[dict[str, str]]:
+def load_messages_from_github() -> list[ChatMessage]:
     result = github_request(GITHUB_MESSAGES_API, allow_not_found=True)
     if not result:
         return []
@@ -821,13 +894,20 @@ def load_messages_from_github() -> list[dict[str, str]]:
             "sender": str(message.get("sender", "Ẩn danh")),
             "text": str(message.get("text", "")),
             "created_at": str(message.get("created_at", "")),
+            "heart_count": (
+                message["heart_count"]
+                if isinstance(message.get("heart_count"), int)
+                and not isinstance(message.get("heart_count"), bool)
+                and message["heart_count"] > 0
+                else 0
+            ),
         }
         for message in messages
         if isinstance(message, dict) and message.get("text")
     ]
 
 
-def save_messages_to_github(messages: list[dict[str, str]]) -> None:
+def save_messages_to_github(messages: list[ChatMessage]) -> None:
     existing = github_request(GITHUB_MESSAGES_API, allow_not_found=True)
     payload = {
         "message": "Update private messages",
@@ -1409,9 +1489,10 @@ def render_memory_constellation() -> None:
             st.rerun()
 
 
+@st.fragment(run_every="30s")
 def render_chat() -> None:
     st.header("💬 Góc nhắn tin riêng")
-    st.caption("Tin nhắn được lưu bền vững trên GitHub. Bấm làm mới để xem tin mới.")
+    st.caption("Tin nhắn được lưu trên GitHub và tự cập nhật mỗi 30 giây.")
     if not github_token():
         st.warning("Cần cấu hình GITHUB_TOKEN để sử dụng chức năng nhắn tin.")
         return
@@ -1422,33 +1503,75 @@ def render_chat() -> None:
         st.error(f"Không thể tải tin nhắn: {error}")
         return
 
-    if st.button("🔄 Làm mới tin nhắn", use_container_width=True):
-        st.rerun()
     sender = st.text_input("Tên hiển thị", value=st.session_state.sender)
+    sender_name = sender.strip() or DEFAULT_SENDER
+    if not messages:
+        st.info("Chưa có tin nhắn nào. Hãy gửi lời nhắn đầu tiên 💌")
+
+    last_date_label: str | None = None
+    for index, item in enumerate(messages):
+        date_label, time_label = format_message_timestamp(item["created_at"])
+        if date_label != last_date_label:
+            st.markdown(
+                f'<div class="chat-day-divider"><span>{escape(date_label)}</span></div>',
+                unsafe_allow_html=True,
+            )
+            last_date_label = date_label
+
+        is_mine = item["sender"].casefold() == sender_name.casefold()
+        alignment = "mine" if is_mine else "theirs"
+        avatar = "💌" if is_mine else "🌷"
+        safe_text = escape(item["text"]).replace("\n", "<br>")
+        time_markup = (
+            f'<div class="chat-message-time">{escape(time_label)}</div>'
+            if time_label
+            else ""
+        )
+        st.markdown(
+            f'<div class="chat-message-row chat-message-row--{alignment}">'
+            f'<article class="chat-message-bubble chat-message-bubble--{alignment}">'
+            f'<div class="chat-message-header"><span class="chat-message-avatar">{avatar}</span>'
+            f'<span>{escape(item["sender"])}</span></div>'
+            f'<div class="chat-message-text">{safe_text}</div>{time_markup}'
+            "</article></div>",
+            unsafe_allow_html=True,
+        )
+
+        heart_count = item["heart_count"]
+        reaction_columns = st.columns([5, 1] if is_mine else [1, 5])
+        reaction_column = reaction_columns[1] if is_mine else reaction_columns[0]
+        with reaction_column:
+            if st.button(
+                f"💗 {heart_count}" if heart_count else "💗 Thả tim",
+                key=f"chat_heart_{index}",
+                help="Gửi thêm một trái tim",
+            ):
+                item["heart_count"] = heart_count + 1
+                try:
+                    save_messages_to_github(messages)
+                    st.session_state.messages = messages
+                    st.rerun()
+                except StorageError as error:
+                    st.error(f"Không thể lưu lượt thả tim: {error}")
+
     message = st.chat_input("Viết tin nhắn...")
     if message and message.strip():
-        new_message = {
-            "sender": sender.strip() or DEFAULT_SENDER,
+        new_message: ChatMessage = {
+            "sender": sender_name,
             "text": message.strip(),
-            "created_at": datetime.now().astimezone().isoformat(timespec="minutes"),
+            "created_at": datetime.now(VIETNAM_TIMEZONE).isoformat(
+                timespec="minutes"
+            ),
+            "heart_count": 0,
         }
         try:
+            st.session_state.sender = sender_name
             messages.append(new_message)
             save_messages_to_github(messages)
             st.session_state.messages = messages
             st.rerun()
         except StorageError as error:
             st.error(f"Không thể gửi tin nhắn: {error}")
-
-    if not messages:
-        st.info("Chưa có tin nhắn nào. Hãy gửi lời nhắn đầu tiên 💌")
-        return
-    for item in messages:
-        with st.chat_message("user"):
-            st.markdown(f"**{escape(item['sender'])}**")
-            st.write(item["text"])
-            if item["created_at"]:
-                st.caption(item["created_at"])
 
 
 def render_ending() -> None:
