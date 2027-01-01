@@ -415,8 +415,8 @@ def setup_page() -> None:
         }
         .new-year-signature { margin-top: 1.2rem; color: #ffd98a; font-weight: 700; }
         .st-key-constellation_scene {
-            overflow: hidden; padding: 1.25rem 1rem; border: 1px solid rgba(255,255,255,.18);
-            border-radius: 28px;
+            max-width: 860px; margin: 1rem auto; overflow: hidden; padding: 1.25rem 1rem;
+            border: 1px solid rgba(255,255,255,.18); border-radius: 28px;
             background:
                 radial-gradient(circle at 50% 40%, rgba(86,102,174,.38), transparent 42%),
                 radial-gradient(circle at 16% 18%, rgba(243,192,114,.12) 0 1px, transparent 2px),
@@ -432,17 +432,27 @@ def setup_page() -> None:
         .constellation-prompt, .constellation-empty {
             color: #e2e4ff; text-align: center; font-size: .9rem;
         }
-        .st-key-constellation_scene div.stButton > button {
-            width: 48px; min-width: 48px; height: 48px; min-height: 48px;
-            padding: 0; border: 1px solid rgba(255,226,164,.28); border-radius: 50%;
-            color: #ffda83; font-size: 1.55rem;
-            background: radial-gradient(circle, rgba(255,220,136,.2), rgba(75,91,151,.75));
-            box-shadow: 0 0 16px rgba(132,157,255,.24);
+        .constellation-count {
+            margin-top: .5rem; color: #d7d9ff; text-align: center;
+            font-size: .82rem; font-weight: 600;
         }
-        .st-key-constellation_scene div.stButton > button:hover {
-            transform: scale(1.16); color: #fff6cf;
-            background: radial-gradient(circle, rgba(255,244,183,.55), rgba(107,121,185,.86));
-            box-shadow: 0 0 22px rgba(255,214,124,.6);
+        .stApp div[class*="st-key-memory_star_"] button {
+            width: 48px !important; min-width: 48px !important; max-width: 48px !important;
+            height: 48px !important; min-height: 48px !important; padding: 0 !important;
+            border: 1px solid rgba(255,226,164,.5) !important; border-radius: 50% !important;
+            color: #ffe08a !important; font-size: 1.65rem !important; line-height: 1 !important;
+            background: radial-gradient(circle, rgba(255,220,136,.22), rgba(75,91,151,.82)) !important;
+            box-shadow: 0 0 16px rgba(132,157,255,.3), inset 0 0 10px rgba(255,255,255,.08) !important;
+            animation: star-glow 2.4s ease-in-out infinite alternate;
+        }
+        .stApp div[class*="st-key-memory_star_"] button:hover {
+            color: #fff6cf !important; filter: brightness(1.35);
+            border-color: #fff0bd !important; box-shadow: 0 0 24px rgba(255,214,124,.72) !important;
+        }
+        .stApp div[class*="st-key-memory_star_"] button p { margin: 0; }
+        @keyframes star-glow {
+            from { filter: brightness(.9); }
+            to { filter: brightness(1.3); }
         }
         .memory-preview {
             height: 100%; padding: 1.35rem; border: 1px solid rgba(141,49,88,.12);
@@ -520,9 +530,10 @@ def setup_page() -> None:
             .new-year-page { min-height: 440px; border-radius: 24px; padding: 1.25rem; }
             .new-year-intro { font-size: .95rem; }
             .st-key-constellation_scene { padding: .9rem .3rem; border-radius: 22px; }
-            .st-key-constellation_scene div.stButton > button {
-                width: 38px; min-width: 38px; height: 38px; min-height: 38px;
-                font-size: 1.25rem;
+            .stApp div[class*="st-key-memory_star_"] button {
+                width: 38px !important; min-width: 38px !important;
+                height: 38px !important; min-height: 38px !important;
+                max-width: 38px !important; padding: 0 !important; font-size: 1.3rem !important;
             }
             .memory-preview { padding: 1rem; margin-top: .75rem; }
             div[data-testid="stRadio"] div[role="radiogroup"] { border-radius: 14px; }
@@ -1184,7 +1195,7 @@ def render_memory_constellation() -> None:
                             st.write("")
                             continue
                         photo = memories[memory_index]
-                        marker = "🌟" if memory_index == selected_index else "✦"
+                        marker = "★" if memory_index == selected_index else "✦"
                         caption = (
                             metadata_by_photo.get(photo.name, {}).get("caption")
                             or f"Kỷ niệm {memory_index + 1}"
@@ -1205,16 +1216,19 @@ def render_memory_constellation() -> None:
                         metadata_by_photo.get(photo.name, {}).get("caption")
                         or f"Kỷ niệm {memory_index + 1}"
                     )
-                    marker = "🌟" if memory_index == selected_index else "✦"
+                    marker = "★" if memory_index == selected_index else "✦"
                     if st.button(
                         f"{marker} Kỷ niệm {memory_index + 1}",
-                        key=f"memory_star_{photo.name}",
+                        key=f"memory_list_{photo.name}",
                         help=f"Mở {caption}",
                         use_container_width=True,
                     ):
                         st.session_state.selected_memory = photo.name
                         st.rerun()
-            st.caption(f"{len(memories)} ngôi sao kỷ niệm")
+            st.markdown(
+                f'<div class="constellation-count">{len(memories)} ngôi sao kỷ niệm</div>',
+                unsafe_allow_html=True,
+            )
 
     if selected_index is None:
         if memories:
