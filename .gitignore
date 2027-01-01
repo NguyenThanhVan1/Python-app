@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 venv/
 album/
+.streamlit/secrets.toml
 
 # IDE
 .vscode/

@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 
 import qrcode
 import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
 from PIL import Image, UnidentifiedImageError
 
 
@@ -93,30 +94,31 @@ def setup_page() -> None:
     st.set_page_config(
         page_title="Món Quà Nhỏ Dành Cho Em ❤️",
         page_icon="💖",
-        layout="centered",
-        initial_sidebar_state="expanded",
+        layout="wide",
+        initial_sidebar_state="collapsed",
     )
     st.markdown(
         """
         <style>
         @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Pacifico&display=swap');
-        :root { --pink: #ff3f78; --deep: #a71455; --ink: #702044; }
+        :root { --pink: #d94373; --deep: #8d3158; --ink: #422638; --muted: #866d7b; }
         header[data-testid="stHeader"] { display: none; }
         [data-testid="stToolbar"] { display: none; }
         [data-testid="stAppDeployButton"] { display: none !important; }
         #MainMenu, footer { visibility: hidden; }
         .stApp {
             background:
-                radial-gradient(circle at 8% 12%, #fff 0 3%, transparent 20%),
-                radial-gradient(circle at 92% 10%, #ffd2e3 0 2%, transparent 22%),
-                linear-gradient(135deg, #fff7f9 0%, #ffe0ec 48%, #ffd0e5 100%);
+                radial-gradient(ellipse at 12% 0%, rgba(255,255,255,.98), transparent 34%),
+                radial-gradient(ellipse at 100% 12%, rgba(255,218,231,.72), transparent 30%),
+                linear-gradient(145deg, #fffaf8 0%, #fff3f5 54%, #f9e5ed 100%);
             color: var(--ink);
         }
         .opening-stage {
             min-height: 62vh; display: grid; place-items: center; text-align: center;
-            margin: -1rem -1rem 1rem; padding: 2rem 1rem;
-            border-radius: 32px; background: radial-gradient(circle, #42132f 0%, #190d22 68%, #0d0917 100%);
-            box-shadow: inset 0 0 80px rgba(255, 63, 120, .12), 0 18px 55px rgba(80, 9, 50, .3);
+            margin: -.5rem 0 1rem; padding: 2rem 1rem;
+            border: 1px solid rgba(255,255,255,.72); border-radius: 32px;
+            background: radial-gradient(circle at 50% 30%, #63324d 0%, #321b31 60%, #201622 100%);
+            box-shadow: inset 0 0 80px rgba(255, 63, 120, .12), 0 24px 70px rgba(80, 9, 50, .18);
         }
         .gift-box {
             position: relative; width: min(70vw, 280px); height: 220px; margin: 1rem auto 2rem;
@@ -146,31 +148,76 @@ def setup_page() -> None:
         .stApp, .stApp button, .stApp input, .stApp textarea {
             font-family: 'Be Vietnam Pro', sans-serif;
         }
-        .block-container { max-width: 920px; padding-top: 2rem; padding-bottom: 4rem; }
-        h1, h2, h3 { color: var(--deep); font-weight: 800; }
+        .block-container { max-width: 1120px; padding-top: 1.3rem; padding-bottom: 4rem; }
+        h1, h2, h3 { color: var(--deep); font-weight: 800; letter-spacing: -.025em; }
         h1 { text-shadow: 0 4px 22px rgba(255, 63, 120, .25); }
-        .hero {
-            position: relative; overflow: hidden; text-align: center;
-            padding: 2.3rem 1.2rem 2rem; margin-bottom: 1.2rem;
-            border: 1px solid rgba(255,255,255,.8); border-radius: 32px;
-            background: linear-gradient(135deg, rgba(255,255,255,.8), rgba(255,215,230,.72));
-            box-shadow: 0 18px 55px rgba(166, 20, 85, .15);
+        h2 { margin: .35rem 0 .25rem; font-size: clamp(1.65rem, 3vw, 2.25rem); }
+        [data-testid="stCaptionContainer"] { color: var(--muted); }
+        .site-mark {
+            display: flex; align-items: center; gap: .75rem; margin: .1rem 0 1rem;
+            padding: .8rem 1rem; border: 1px solid rgba(141,49,88,.1);
+            border-radius: 18px; background: rgba(255,255,255,.66);
+            box-shadow: 0 8px 26px rgba(97,47,70,.06);
         }
-        .hero h1 { margin: .3rem 0 .4rem; font-family: 'Pacifico', cursive; font-size: clamp(2rem, 7vw, 4rem); color: #c21d60; }
-        .hero p { margin: 0; color: #8d4566; font-size: 1.05rem; }
+        .site-mark-icon {
+            display: grid; width: 42px; height: 42px; place-items: center; flex: 0 0 auto;
+            border-radius: 14px; color: white; font-size: 1.35rem;
+            background: linear-gradient(145deg, #e87998, #a43e68);
+            box-shadow: 0 6px 15px rgba(164,62,104,.2);
+        }
+        .site-mark-title { color: #512e42; font-size: .96rem; font-weight: 800; line-height: 1.2; }
+        .site-mark-subtitle { color: var(--muted); font-size: .76rem; margin-top: .18rem; }
+        .hero {
+            position: relative; overflow: hidden; padding: clamp(1.4rem, 4vw, 3rem);
+            margin-bottom: 1.2rem; border: 1px solid rgba(255,255,255,.9);
+            border-radius: 32px;
+            background: linear-gradient(125deg, rgba(255,255,255,.93), rgba(255,235,240,.85));
+            box-shadow: 0 22px 65px rgba(104,48,74,.11);
+        }
+        .hero::before {
+            content: ''; position: absolute; width: 330px; height: 330px; right: -120px; top: -190px;
+            border-radius: 50%; background: rgba(255,189,210,.25); pointer-events: none;
+        }
+        .hero-layout { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; align-items: center; }
+        .hero-copy { padding: .3rem 0; }
+        .hero-kicker {
+            display: inline-flex; align-items: center; gap: .4rem; margin-bottom: .95rem;
+            padding: .4rem .75rem; border: 1px solid rgba(185,75,116,.15);
+            border-radius: 999px; color: #9c4265; background: rgba(255,255,255,.75);
+            font-size: .76rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+        }
+        .hero h1 {
+            margin: .1rem 0 .85rem; font-family: 'Pacifico', cursive;
+            font-size: clamp(2.25rem, 5vw, 4.1rem); line-height: 1.2; color: #9f3c63;
+        }
+        .hero-copy > p { max-width: 440px; margin: 0; color: #78596a; font-size: 1.04rem; line-height: 1.8; }
+        .hero-recipient {
+            display: inline-block; margin-top: 1.25rem; padding: .7rem .95rem;
+            border-left: 3px solid #d46b8c; border-radius: 0 12px 12px 0;
+            color: #76455b; background: rgba(255,255,255,.65); font-size: .92rem;
+        }
+        .hero-art {
+            position: relative; min-width: 0; padding: .6rem; border: 1px solid rgba(255,255,255,.92);
+            border-radius: 28px; background: rgba(255,255,255,.58);
+            box-shadow: 0 14px 36px rgba(104,48,74,.08);
+        }
         .hero-image {
-            display: block; width: min(100%, 460px); max-height: 330px; object-fit: cover;
-            margin: 1.5rem auto .4rem; border: 8px solid white; border-radius: 24px;
-            box-shadow: 0 12px 35px rgba(167, 20, 85, .22);
-            animation: image-glow 2.2s ease-in-out infinite alternate;
+            display: block; width: 100%; max-height: 280px; object-fit: cover;
+            margin: .1rem auto; border: 5px solid white; border-radius: 22px;
+            box-shadow: 0 12px 30px rgba(104,48,74,.13);
+        }
+        .hero-image-placeholder {
+            display: grid; min-height: 250px; place-items: center; border-radius: 22px;
+            color: #a14c6d; background: linear-gradient(145deg, #fff7f8, #f8dce6);
+            font-size: 4rem;
         }
         .gift-card {
-            background: rgba(255,255,255,.76); border: 1px solid rgba(255,160,195,.7);
+            background: rgba(255,255,255,.84); border: 1px solid rgba(183,112,139,.16);
             border-radius: 24px; padding: 1.5rem 1.8rem; color: var(--ink);
-            line-height: 1.85; box-shadow: 0 12px 35px rgba(184,59,98,.1);
+            line-height: 1.9; box-shadow: 0 14px 38px rgba(104,48,74,.08);
             backdrop-filter: blur(8px);
         }
-        .subtitle { color: #8e5369; text-align: center; margin: -.7rem 0 1.5rem; }
+        .subtitle { color: var(--muted); text-align: center; margin: -.7rem 0 1.5rem; }
         .heart-field { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
         .heart-field span { position: absolute; bottom: -60px; color: #ff4f86; opacity: 0;
             animation: float-heart 8s linear infinite; filter: drop-shadow(0 0 8px #ff8fb4); }
@@ -185,8 +232,9 @@ def setup_page() -> None:
             color: #ffb0ce; letter-spacing: 2.5rem; animation: sparkle 2s ease-in-out infinite alternate; }
         .sparkles::before { top: 13%; left: 3%; } .sparkles::after { right: 2%; bottom: 16%; animation-delay: 1s; }
         .flower-heart {
-            position: relative; width: min(98vw, 700px); height: 480px; margin: -.2rem auto .8rem;
-            filter: drop-shadow(0 0 22px rgba(255, 64, 131, .82)) drop-shadow(0 0 48px rgba(255, 152, 195, .65));
+            position: absolute; right: -1rem; bottom: -3.2rem; width: 150px; height: 130px; margin: 0;
+            opacity: .78;
+            filter: drop-shadow(0 0 12px rgba(255, 64, 131, .38)) drop-shadow(0 0 24px rgba(255, 152, 195, .25));
         }
         .flower-heart .flower {
             position: absolute; left: var(--x); top: var(--y); width: var(--size); height: var(--size);
@@ -204,17 +252,67 @@ def setup_page() -> None:
         }
         .flower-heart::after {
             content: '✨'; position: absolute; left: 50%; top: 51%; transform: translate(-50%, -50%);
-            font-size: 3.6rem; opacity: .98; text-shadow: 0 0 14px #fff, 0 0 32px #ff3f89, 0 0 55px #ffb0ce;
+            font-size: 2.5rem; opacity: .98; text-shadow: 0 0 14px #fff, 0 0 32px #ff3f89, 0 0 55px #ffb0ce;
             animation: sparkle .7s ease-in-out infinite alternate;
         }
         .stApp > header, .block-container { position: relative; z-index: 1; }
-        div.stButton > button {
-            border: 0; border-radius: 999px; color: white; font-weight: 700;
-            background: linear-gradient(135deg, #ff3f78, #c51661);
-            box-shadow: 0 7px 18px rgba(197,22,97,.25); transition: transform .2s, box-shadow .2s;
+        div[data-testid="stRadio"] > label { display: none; }
+        div[data-testid="stRadio"] div[role="radiogroup"] {
+            display: flex; flex-wrap: nowrap; gap: .35rem; overflow-x: auto;
+            padding: .4rem; border: 1px solid rgba(141,49,88,.1); border-radius: 16px;
+            background: rgba(255,255,255,.58); scrollbar-width: thin;
         }
-        div.stButton > button:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 11px 25px rgba(197,22,97,.38); color: white; }
-        [data-testid="stSidebar"] { background: linear-gradient(180deg, #fff4f8, #ffe4ef); }
+        div[data-testid="stRadio"] div[role="radiogroup"] label {
+            flex: 0 0 auto; width: auto !important; padding: .42rem .72rem; border: 1px solid transparent;
+            border-radius: 11px; color: #76566a; font-size: .8rem; font-weight: 700; white-space: nowrap;
+            transition: background .2s, color .2s, transform .2s;
+        }
+        div[data-testid="stRadio"] div[role="radiogroup"] label p { margin: 0; white-space: nowrap; }
+        div[data-testid="stRadio"] div[role="radiogroup"] input[type="radio"] {
+            position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
+        }
+        div[data-testid="stRadio"] div[role="radiogroup"] label:hover {
+            transform: translateY(-1px); background: rgba(216,112,146,.1);
+        }
+        div[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
+            color: white; background: linear-gradient(135deg, #b65076, #873c60);
+            box-shadow: 0 5px 13px rgba(135,60,96,.18);
+        }
+        div.stButton > button {
+            min-height: 2.8rem; border: 1px solid rgba(255,255,255,.52);
+            border-radius: 999px; color: white; font-weight: 700;
+            background: linear-gradient(135deg, #c85c81, #974466);
+            box-shadow: 0 7px 18px rgba(135,60,96,.18); transition: transform .2s, box-shadow .2s;
+        }
+        div.stButton > button:hover { transform: translateY(-2px); box-shadow: 0 11px 25px rgba(135,60,96,.28); color: white; border-color: white; }
+        div.stButton > button:focus-visible { outline: 3px solid #e8a4bb; outline-offset: 3px; }
+        [data-testid="stSidebar"] { background: linear-gradient(180deg, #fff9f9, #f7e5ec); }
+        [data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea,
+        [data-testid="stDateInput"] input, [data-testid="stTimeInput"] input {
+            border-radius: 12px; border-color: rgba(141,49,88,.2);
+            background: rgba(255,255,255,.86);
+        }
+        [data-testid="stFileUploader"] section {
+            border: 1px dashed rgba(160,69,105,.38); border-radius: 18px;
+            background: rgba(255,255,255,.58);
+        }
+        [data-testid="stAlert"] { border-radius: 16px; }
+        @media (max-width: 700px) {
+            .block-container { padding: 1rem .85rem 2.5rem; }
+            .hero { border-radius: 24px; padding: 1.2rem; }
+            .hero-layout { grid-template-columns: 1fr; gap: .5rem; }
+            .hero-copy { text-align: center; }
+            .hero-copy > p { margin: 0 auto; }
+            .hero-art { max-width: 520px; width: 100%; margin: 0 auto; }
+            .hero-image { max-height: 230px; }
+            .flower-heart { right: -.7rem; bottom: -2.7rem; width: 130px; height: 110px; }
+            .gift-card { padding: 1.2rem; border-radius: 20px; }
+            .opening-stage { min-height: 56vh; border-radius: 24px; }
+            div[data-testid="stRadio"] div[role="radiogroup"] { border-radius: 14px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+        }
         @keyframes float-heart { 0% { transform: translateY(0) rotate(0) scale(.65); opacity: 0; }
             12% { opacity: .9; } 80% { opacity: .75; } 100% { transform: translateY(-115vh) rotate(35deg) scale(1.25); opacity: 0; } }
         @keyframes sparkle { from { opacity: .25; transform: scale(.8) rotate(-8deg); } to { opacity: 1; transform: scale(1.15) rotate(8deg); } }
@@ -279,18 +377,22 @@ class StorageError(RuntimeError):
     """An expected failure while reading or writing the persistent album."""
 
 
+def configured_secret(name: str, default: str = "") -> str:
+    try:
+        return st.secrets.get(name, default)
+    except StreamlitSecretNotFoundError:
+        return default
+
+
 def github_token() -> str:
-    token = os.getenv("GITHUB_TOKEN")
-    if not token:
-        token = st.secrets.get("GITHUB_TOKEN", "")
-    return token
+    return os.getenv("GITHUB_TOKEN") or configured_secret("GITHUB_TOKEN")
 
 
 def github_setting(name: str, default: str = "") -> str:
     value = os.getenv(name)
     if value:
         return value
-    return st.secrets.get(name, default)
+    return configured_secret(name, default)
 
 
 def github_request(url: str, method: str = "GET", **kwargs) -> dict | list:
@@ -581,6 +683,12 @@ def render_settings() -> None:
 
 
 def render_navigation() -> None:
+    st.markdown(
+        '<div class="site-mark"><span class="site-mark-icon">♡</span>'
+        '<div><div class="site-mark-title">Món quà nhỏ</div>'
+        '<div class="site-mark-subtitle">Một góc dịu dàng dành riêng cho em</div></div></div>',
+        unsafe_allow_html=True,
+    )
     labels = {
         "welcome": "🏠 Trang đầu",
         "letter": "💌 Bức thư",
@@ -617,27 +725,27 @@ def render_welcome() -> None:
     if FEATURED_IMAGE.exists():
         encoded_image = base64.b64encode(FEATURED_IMAGE.read_bytes()).decode("ascii")
         image_html = f'<img class="hero-image" src="data:image/jpeg;base64,{encoded_image}" />'
+    else:
+        image_html = '<div class="hero-image-placeholder" aria-hidden="true">🌷</div>'
     st.markdown(
-        f'<section class="hero"><div style="font-size:2.8rem;animation:sparkle 1.4s infinite alternate">💖 ✨ 💖</div>'
-        '<h1>Món Quà Nhỏ Dành Cho Em</h1>'
-        '<p>🌹 Một lời chúc trang trọng, được viết riêng bằng tất cả yêu thương 🌹</p>'
+        '<section class="hero"><div class="hero-layout"><div class="hero-copy">'
+        '<div class="hero-kicker">✦ Một điều thật đặc biệt</div>'
+        '<h1>Món quà nhỏ<br>dành cho em</h1>'
+        '<p>Một góc nhỏ gom những lời thương, kỷ niệm đẹp và điều anh muốn nói với em.</p>'
+        f'<div class="hero-recipient">💌 Được gửi riêng đến <b>{escape(st.session_state.recipient)}</b></div>'
+        f'</div><div class="hero-art">{image_html}'
         f'<div class="flower-heart" aria-label="Trái tim tạo từ những cánh hoa">{build_flower_heart()}</div>'
-        '<p style="font-size:.9rem;color:#c21d60;font-weight:600">Trái tim anh được kết thành từ những cánh hoa rực rỡ dành cho em 🌸✨</p>'
-        f"{image_html}</section>",
+        '</div></div></section>',
         unsafe_allow_html=True,
     )
     st.markdown(
         '<div class="celebration"><span>🌹</span><span>🌸</span><span>💖</span><span>🌷</span><span>✨</span><span>🌺</span></div>',
         unsafe_allow_html=True,
     )
-    st.markdown(
-        f'<div class="gift-card" style="text-align:center">Món quà này dành riêng cho '
-        f'<b>{escape(st.session_state.recipient)}</b> — người đặc biệt nhất trong tim anh 💞</div>',
-        unsafe_allow_html=True,
-    )
-    
-    st.write("")
-    if st.button("💌 Nhận một lời nhắn hôm nay", use_container_width=True):
+    if st.button("💌 ĐỌC LỜI YÊU THƯƠNG ✨", type="primary", use_container_width=True):
+        go_to("letter")
+        st.rerun()
+    if st.button("🌷 Nhận một lời nhắn hôm nay", use_container_width=True):
         st.session_state.daily_message = today_message()
     if st.session_state.daily_message:
         st.markdown(
@@ -645,10 +753,6 @@ def render_welcome() -> None:
             f'“{escape(st.session_state.daily_message)}”</div>',
             unsafe_allow_html=True,
         )
-    st.write("")
-    if st.button("💌 ĐỌC LỜI YÊU THƯƠNG ✨", type="primary", use_container_width=True):
-        go_to("letter")
-        st.rerun()
 
 
 def render_letter() -> None:
