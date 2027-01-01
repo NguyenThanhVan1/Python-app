@@ -656,7 +656,7 @@ def today_message() -> str:
 
 def relationship_days(today: date | None = None) -> int:
     current_date = today or datetime.now(VIETNAM_TIMEZONE).date()
-    return (current_date - RELATIONSHIP_START_DATE- 160).days
+    return (current_date - RELATIONSHIP_START_DATE).days - 160
 
 
 class StorageError(RuntimeError):
