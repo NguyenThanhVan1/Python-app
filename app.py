@@ -28,6 +28,7 @@ ALBUM_METADATA_NAME = "metadata.json"
 ALBUM_METADATA_PATH = ALBUM_DIR / ALBUM_METADATA_NAME
 DEFAULT_RECIPIENT = "em bé yêu"
 DEFAULT_SENDER = "anh"
+CHAT_EMOJIS = ("🥰", "😘", "💖", "💕", "🌹", "🧸", "✨", "💌")
 RELATIONSHIP_START_DATE = date(2025, 5, 1)
 VIETNAM_TIMEZONE = timezone(timedelta(hours=7))
 WEB_APP_URL = "https://python-app-yvizhlrbdgju5xsqc3wdwf.streamlit.app"
@@ -602,6 +603,22 @@ def setup_page() -> None:
             border-color: rgba(201,78,120,.42); color: #8d3158;
             background: #ffe5ee; transform: translateY(-1px);
         }
+        div[class*="st-key-chat_emoji_"] button {
+            min-height: 2.5rem; padding: .15rem; border: 1px solid rgba(201,78,120,.18);
+            border-radius: 14px; color: #a24268; background: rgba(255,244,248,.92);
+            font-size: 1.15rem;
+        }
+        div[class*="st-key-chat_emoji_"] button:hover {
+            border-color: rgba(201,78,120,.42); background: #ffe5ee;
+            transform: translateY(-1px);
+        }
+        .st-key-chat_emoji_picker [data-testid="stHorizontalBlock"] {
+            display: flex !important; flex-direction: row !important;
+            flex-wrap: nowrap !important; gap: .45rem !important;
+        }
+        .st-key-chat_emoji_picker [data-testid="stColumn"] {
+            width: 0 !important; min-width: 0 !important; flex: 1 1 0 !important;
+        }
         @media (max-width: 700px) {
             .block-container { padding: 1rem .85rem 2.5rem; }
             .site-mark { gap: .6rem; padding: .7rem; }
@@ -923,6 +940,39 @@ def save_messages_to_github(messages: list[ChatMessage]) -> None:
         method="PUT",
         body=json.dumps(payload).encode("utf-8"),
     )
+
+
+def append_chat_emoji(emoji: str) -> None:
+    st.session_state.chat_draft = (
+        st.session_state.get("chat_draft", "") or ""
+    ) + emoji
+
+
+def send_chat_message() -> None:
+    text = (st.session_state.get("chat_draft", "") or "").strip()
+    if not text:
+        return
+
+    sender = (st.session_state.get("chat_sender", "") or "").strip()
+    new_message: ChatMessage = {
+        "sender": sender or DEFAULT_SENDER,
+        "text": text,
+        "created_at": datetime.now(VIETNAM_TIMEZONE).isoformat(
+            timespec="minutes"
+        ),
+        "heart_count": 0,
+    }
+    try:
+        messages = load_messages_from_github()
+        messages.append(new_message)
+        save_messages_to_github(messages)
+    except StorageError as error:
+        st.session_state.chat_error = str(error)
+        return
+
+    st.session_state.messages = messages
+    st.session_state.sender = new_message["sender"]
+    st.session_state.chat_draft = ""
 
 
 def sync_album_from_github() -> None:
@@ -1503,9 +1553,41 @@ def render_chat() -> None:
         st.error(f"Không thể tải tin nhắn: {error}")
         return
 
-    sender = st.text_input("Tên hiển thị", value=st.session_state.sender)
+    if st.session_state.get("chat_error"):
+        st.error(f"Không thể gửi tin nhắn: {st.session_state.pop('chat_error')}")
+    st.session_state.setdefault("chat_sender", st.session_state.sender)
+    st.session_state.setdefault("chat_draft", "")
+    sender = st.text_input("Tên hiển thị", key="chat_sender")
     sender_name = sender.strip() or DEFAULT_SENDER
-    message = st.chat_input("Viết tin nhắn...")
+    draft = st.text_area(
+        "Viết tin nhắn...",
+        key="chat_draft",
+        height=88,
+        placeholder="Viết lời yêu thương của bạn...",
+    )
+    st.caption("Chọn icon dễ thương để chèn vào tin nhắn")
+    with st.container(key="chat_emoji_picker"):
+        for row_start in range(0, len(CHAT_EMOJIS), 4):
+            emoji_columns = st.columns(4)
+            for offset, emoji in enumerate(CHAT_EMOJIS[row_start : row_start + 4]):
+                index = row_start + offset
+                with emoji_columns[offset]:
+                    st.button(
+                        emoji,
+                        key=f"chat_emoji_{index}",
+                        help=f"Chèn {emoji}",
+                        on_click=append_chat_emoji,
+                        args=(emoji,),
+                        use_container_width=True,
+                    )
+    st.button(
+        "Gửi tin nhắn 💌",
+        key="chat_send_message",
+        type="primary",
+        use_container_width=True,
+        disabled=not draft.strip(),
+        on_click=send_chat_message,
+    )
     if not messages:
         st.info("Chưa có tin nhắn nào. Hãy gửi lời nhắn đầu tiên 💌")
 
@@ -1555,25 +1637,6 @@ def render_chat() -> None:
                     st.rerun()
                 except StorageError as error:
                     st.error(f"Không thể lưu lượt thả tim: {error}")
-
-    if message and message.strip():
-        new_message: ChatMessage = {
-            "sender": sender_name,
-            "text": message.strip(),
-            "created_at": datetime.now(VIETNAM_TIMEZONE).isoformat(
-                timespec="minutes"
-            ),
-            "heart_count": 0,
-        }
-        try:
-            st.session_state.sender = sender_name
-            messages.append(new_message)
-            save_messages_to_github(messages)
-            st.session_state.messages = messages
-            st.rerun()
-        except StorageError as error:
-            st.error(f"Không thể gửi tin nhắn: {error}")
-
 
 def render_ending() -> None:
     st.header("🌷 Dành riêng cho cô gái anh thương")
