@@ -1,8 +1,7 @@
 """Món quà 20/10 - phiên bản web Streamlit."""
 
 import base64
-from datetime import date, time
-from datetime import datetime
+from datetime import date, datetime, time, timedelta, timezone
 import hashlib
 from html import escape
 from io import BytesIO
@@ -28,6 +27,8 @@ ALBUM_METADATA_NAME = "metadata.json"
 ALBUM_METADATA_PATH = ALBUM_DIR / ALBUM_METADATA_NAME
 DEFAULT_RECIPIENT = "em bé yêu"
 DEFAULT_SENDER = "anh"
+RELATIONSHIP_START_DATE = date(2025, 5, 1)
+VIETNAM_TIMEZONE = timezone(timedelta(hours=7))
 WEB_APP_URL = "https://python-app-yvizhlrbdgju5xsqc3wdwf.streamlit.app"
 CONSTELLATION_POSITIONS = (
     (2, 3),
@@ -260,6 +261,7 @@ def setup_page() -> None:
             border-radius: 18px; background: rgba(255,255,255,.66);
             box-shadow: 0 8px 26px rgba(97,47,70,.06);
         }
+        .site-mark-copy { flex: 1; min-width: 0; }
         .site-mark-icon {
             display: grid; width: 42px; height: 42px; place-items: center; flex: 0 0 auto;
             border-radius: 14px; color: white; font-size: 1.35rem;
@@ -268,6 +270,39 @@ def setup_page() -> None:
         }
         .site-mark-title { color: #512e42; font-size: .96rem; font-weight: 800; line-height: 1.2; }
         .site-mark-subtitle { color: var(--muted); font-size: .76rem; margin-top: .18rem; }
+        .together-counter {
+            position: relative; display: flex; align-items: center; gap: .7rem;
+            margin-left: auto; padding: .55rem .9rem; overflow: hidden;
+            border: 1px solid rgba(201,78,120,.2); border-radius: 18px;
+            background: linear-gradient(120deg, #fff4f7, #ffe2eb);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 6px 18px rgba(164,62,104,.1);
+        }
+        .together-counter-heart {
+            display: grid; width: 38px; height: 38px; place-items: center; flex: 0 0 auto;
+            border-radius: 13px; color: #fff; font-size: 1.15rem;
+            background: linear-gradient(145deg, #ee8eaa, #b44170);
+            box-shadow: 0 5px 13px rgba(164,62,104,.2);
+            animation: together-heartbeat 1.8s ease-in-out infinite;
+        }
+        .together-counter-copy { position: relative; z-index: 1; }
+        .together-counter-label {
+            color: #986076; font-size: .58rem; font-weight: 800;
+            letter-spacing: .1em; line-height: 1.2;
+        }
+        .together-counter-value {
+            display: flex; align-items: baseline; gap: .3rem; margin-top: .12rem;
+            color: #9c3d66; line-height: 1;
+        }
+        .together-counter-value strong {
+            font-size: 1.55rem; font-weight: 900; letter-spacing: -.06em;
+            font-variant-numeric: tabular-nums;
+        }
+        .together-counter-value span { font-size: .78rem; font-weight: 800; }
+        .together-counter-note { margin-top: .2rem; color: #a57789; font-size: .62rem; }
+        .together-counter-sparkle {
+            align-self: flex-start; margin: -.1rem -.25rem 0 .05rem;
+            color: #d66b91; font-size: .8rem;
+        }
         .hero {
             position: relative; overflow: hidden; padding: clamp(1.4rem, 4vw, 3rem);
             margin-bottom: 1.2rem; border: 1px solid rgba(255,255,255,.9);
@@ -518,6 +553,11 @@ def setup_page() -> None:
         [data-testid="stAlert"] { border-radius: 16px; }
         @media (max-width: 700px) {
             .block-container { padding: 1rem .85rem 2.5rem; }
+            .site-mark { gap: .6rem; padding: .7rem; }
+            .site-mark-icon { width: 38px; height: 38px; }
+            .together-counter { gap: .55rem; padding: .5rem .7rem; }
+            .together-counter-heart { width: 34px; height: 34px; }
+            .together-counter-value strong { font-size: 1.35rem; }
             .hero { border-radius: 24px; padding: 1.2rem; }
             .hero-layout { grid-template-columns: 1fr; gap: .5rem; }
             .hero-copy { text-align: center; }
@@ -538,6 +578,10 @@ def setup_page() -> None:
             .memory-preview { padding: 1rem; margin-top: .75rem; }
             div[data-testid="stRadio"] div[role="radiogroup"] { border-radius: 14px; }
         }
+        @media (max-width: 480px) {
+            .site-mark { flex-wrap: wrap; }
+            .together-counter { flex: 1 0 100%; justify-content: center; margin-left: 0; }
+        }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
             .fireworks-overlay { display: none; }
@@ -545,6 +589,11 @@ def setup_page() -> None:
         @keyframes float-heart { 0% { transform: translateY(0) rotate(0) scale(.65); opacity: 0; }
             12% { opacity: .9; } 80% { opacity: .75; } 100% { transform: translateY(-115vh) rotate(35deg) scale(1.25); opacity: 0; } }
         @keyframes sparkle { from { opacity: .25; transform: scale(.8) rotate(-8deg); } to { opacity: 1; transform: scale(1.15) rotate(8deg); } }
+        @keyframes together-heartbeat {
+            0%, 100% { transform: scale(1); }
+            12%, 28% { transform: scale(1.08); }
+            20%, 36% { transform: scale(1); }
+        }
         @keyframes image-glow { from { box-shadow: 0 12px 35px rgba(167,20,85,.22); } to { box-shadow: 0 12px 45px rgba(255,63,120,.5); } }
         @keyframes gift-breathe { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.04) rotate(-1deg); } }
         @keyframes lid-float { 0%, 100% { transform: rotate(0) translateY(0); } 50% { transform: rotate(-8deg) translate(-8px, -18px); } }
@@ -603,6 +652,11 @@ def go_to(page: str) -> None:
 
 def today_message() -> str:
     return DAILY_MESSAGES[date.today().toordinal() % len(DAILY_MESSAGES)]
+
+
+def relationship_days(today: date | None = None) -> int:
+    current_date = today or datetime.now(VIETNAM_TIMEZONE).date()
+    return (current_date - RELATIONSHIP_START_DATE- 160).days
 
 
 class StorageError(RuntimeError):
@@ -939,11 +993,20 @@ def render_settings() -> None:
             st.success("Đã lưu thay đổi 💗")
 
 
+@st.fragment(run_every="30s")
 def render_navigation() -> None:
+    days_together = relationship_days()
     st.markdown(
         '<div class="site-mark"><span class="site-mark-icon">♡</span>'
-        '<div><div class="site-mark-title">Món quà nhỏ</div>'
-        '<div class="site-mark-subtitle">Một góc dịu dàng dành riêng cho em</div></div></div>',
+        '<div class="site-mark-copy"><div class="site-mark-title">Món quà nhỏ</div>'
+        '<div class="site-mark-subtitle">Một góc dịu dàng dành riêng cho em</div></div>'
+        f'<div class="together-counter" aria-label="Chúng mình đã bên nhau {days_together} ngày">'
+        '<span class="together-counter-heart">♥</span>'
+        '<div class="together-counter-copy">'
+        '<div class="together-counter-label">HÀNH TRÌNH CỦA CHÚNG MÌNH</div>'
+        f'<div class="together-counter-value"><strong>{days_together}</strong><span>ngày</span></div>'
+        f'<div class="together-counter-note">từ {RELATIONSHIP_START_DATE:%d.%m.%Y} · thêm một ngày, thêm thương nhớ</div>'
+        '</div><span class="together-counter-sparkle">✦</span></div></div>',
         unsafe_allow_html=True,
     )
     labels = {
