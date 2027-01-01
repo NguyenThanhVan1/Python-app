@@ -576,6 +576,8 @@ def initialize_state() -> None:
         "photos": [],
         "photo_metadata": {},
         "selected_memory": None,
+        "editing_photo": None,
+        "album_notice": "",
         "gift_opened": False,
         "reason_index": 0,
         "secret_unlocked": False,
@@ -733,6 +735,19 @@ def save_metadata_to_github(metadata: dict[str, dict[str, str]]) -> None:
     )
 
 
+def persist_photo_metadata(metadata: dict[str, dict[str, str]]) -> None:
+    try:
+        ALBUM_METADATA_PATH.write_text(
+            json.dumps(metadata, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    except OSError as error:
+        raise StorageError("Không thể lưu thông tin ảnh vào album.") from error
+    st.session_state.photo_metadata = metadata
+    if github_token():
+        save_metadata_to_github(metadata)
+
+
 def load_messages_from_github() -> list[dict[str, str]]:
     result = github_request(GITHUB_MESSAGES_API, allow_not_found=True)
     if not result:
@@ -852,12 +867,7 @@ def save_uploaded_photos(
         metadata[saved_path.name] = metadata.get(photo.name, metadata.get(saved_path.name, {}))
         if photo.name != saved_path.name:
             metadata.pop(photo.name, None)
-    ALBUM_METADATA_PATH.write_text(
-        json.dumps(metadata, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-    if github_token():
-        save_metadata_to_github(metadata)
+    persist_photo_metadata(metadata)
     return saved_photos
 
 
@@ -869,12 +879,7 @@ def delete_photo(photo: Path) -> None:
     except OSError as error:
         raise StorageError(f"Không thể xóa ảnh {photo.name} khỏi album.") from error
     st.session_state.photo_metadata.pop(photo.name, None)
-    ALBUM_METADATA_PATH.write_text(
-        json.dumps(st.session_state.photo_metadata, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-    if github_token():
-        save_metadata_to_github(st.session_state.photo_metadata)
+    persist_photo_metadata(st.session_state.photo_metadata)
 
 
 def letter_text() -> str:
@@ -1070,6 +1075,8 @@ def render_secret() -> None:
 def render_album() -> None:
     st.header("📷 Album kỷ niệm của chúng mình")
     st.caption("Thêm những khoảnh khắc khiến em mỉm cười nhé")
+    if st.session_state.album_notice:
+        st.success(st.session_state.pop("album_notice"))
     if st.session_state.get("album_storage_error"):
         st.warning(
             f"Album hiện chưa được lưu vĩnh viễn: {st.session_state.album_storage_error} "
@@ -1078,27 +1085,30 @@ def render_album() -> None:
     uploaded = st.file_uploader("Thêm ảnh từ thiết bị", type=["png", "jpg", "jpeg", "gif", "bmp"], accept_multiple_files=True)
     if uploaded:
         pending_metadata = dict(st.session_state.photo_metadata)
+        uploaded_at = datetime.now().astimezone()
+        upload_date = uploaded_at.date()
+        upload_time = uploaded_at.time().replace(tzinfo=None, second=0, microsecond=0)
         with st.form("photo_details_form"):
             st.subheader("Thông tin ảnh")
             for photo in uploaded:
                 current = pending_metadata.get(photo.name, {})
                 caption = st.text_input(
-                    f"Caption cho {photo.name}",
-                    value=current.get("caption", ""),
+                    f"Tên ảnh hiển thị cho {photo.name}",
+                    value=current.get("caption") or Path(photo.name).stem,
                     key=f"caption_{photo.name}",
                 )
                 photo_date = st.date_input(
                     f"Thời gian của {photo.name}",
                     value=date.fromisoformat(current["date"])
                     if current.get("date")
-                    else date.today(),
+                    else upload_date,
                     key=f"date_{photo.name}",
                 )
                 photo_time = st.time_input(
                     f"Giờ của {photo.name}",
                     value=time.fromisoformat(current["time"])
                     if current.get("time")
-                    else time(0, 0),
+                    else upload_time,
                     key=f"time_{photo.name}",
                 )
                 pending_metadata[photo.name] = {
@@ -1140,6 +1150,54 @@ def render_album() -> None:
                     photo_time = metadata.get("time")
                     time_label = f" {photo_time}" if photo_time else ""
                     st.caption(f"🗓️ {metadata['date']}{time_label}")
+                editing = st.session_state.editing_photo == photo.name
+                if st.button(
+                    "✖ Đóng chỉnh sửa" if editing else "✏️ Đổi tên / thời gian",
+                    key=f"edit_photo_{photo.name}",
+                    use_container_width=True,
+                ):
+                    st.session_state.editing_photo = None if editing else photo.name
+                    st.rerun()
+                if editing:
+                    with st.form(f"edit_photo_form_{photo.name}"):
+                        edited_caption = st.text_input(
+                            "Tên ảnh hiển thị",
+                            value=metadata.get("caption", ""),
+                            key=f"edit_caption_{photo.name}",
+                        )
+                        edited_date = st.date_input(
+                            "Ngày chụp",
+                            value=date.fromisoformat(metadata["date"])
+                            if metadata.get("date")
+                            else date.today(),
+                            key=f"edit_date_{photo.name}",
+                        )
+                        edited_time = st.time_input(
+                            "Giờ chụp",
+                            value=time.fromisoformat(metadata["time"])
+                            if metadata.get("time")
+                            else time(0, 0),
+                            key=f"edit_time_{photo.name}",
+                        )
+                        save_edit = st.form_submit_button("💾 Lưu thay đổi")
+                    if save_edit:
+                        updated_metadata = dict(st.session_state.photo_metadata)
+                        updated_metadata[photo.name] = {
+                            "caption": edited_caption.strip(),
+                            "date": edited_date.isoformat(),
+                            "time": edited_time.strftime("%H:%M"),
+                        }
+                        try:
+                            persist_photo_metadata(updated_metadata)
+                            st.session_state.album_storage_error = ""
+                            st.session_state.editing_photo = None
+                            st.session_state.album_notice = (
+                                "Đã cập nhật tên và thời gian ảnh."
+                            )
+                            st.rerun()
+                        except StorageError as error:
+                            st.session_state.album_storage_error = str(error)
+                            st.error(f"Không thể cập nhật ảnh: {error}")
                 if st.button("🗑️ Xóa ảnh", key=f"delete_{photo.name}", use_container_width=True):
                     try:
                         delete_photo(photo)
