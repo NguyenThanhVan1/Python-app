@@ -1510,7 +1510,8 @@ def render_chat() -> None:
         st.info("Chưa có tin nhắn nào. Hãy gửi lời nhắn đầu tiên 💌")
 
     last_date_label: str | None = None
-    for index, item in enumerate(messages):
+    for index in range(len(messages) - 1, -1, -1):
+        item = messages[index]
         date_label, time_label = format_message_timestamp(item["created_at"])
         if date_label != last_date_label:
             st.markdown(
