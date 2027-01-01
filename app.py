@@ -140,6 +140,41 @@ def build_flower_heart() -> str:
     return "".join(flowers)
 
 
+def build_fireworks() -> str:
+    colors = ("#ffd166", "#ff5d8f", "#69e7ff", "#a78bfa", "#9cff72", "#fff8e7", "#ff9f1c")
+    bursts = (
+        (14, 27, 0.0),
+        (32, 19, 0.7),
+        (50, 34, 1.4),
+        (69, 22, 2.1),
+        (87, 31, 2.8),
+        (43, 43, 3.5),
+    )
+    fireworks = []
+    for burst_index, (x, y, delay) in enumerate(bursts):
+        rise = 100 - y
+        fireworks.append(
+            f'<span class="firework-rocket" style="--x:{x}%;--rise:-{rise}vh;'
+            f'--delay:{delay}s;--rocket-color:{colors[burst_index % len(colors)]}"></span>'
+        )
+        fireworks.append(
+            f'<span class="firework-burst" style="--x:{x}%;--y:{y}%;--delay:{delay}s">'
+        )
+        for particle_index in range(20):
+            angle = math.tau * particle_index / 20
+            distance = 48 + (particle_index % 4) * 13
+            dx = math.cos(angle) * distance
+            dy = math.sin(angle) * distance
+            color = colors[(burst_index + particle_index) % len(colors)]
+            fireworks.append(
+                f'<i class="firework-particle" style="--dx:{dx:.1f}px;--dy:{dy:.1f}px;'
+                f'--dx-end:{dx * 1.25:.1f}px;--dy-end:{dy * 1.25:.1f}px;'
+                f'--particle-color:{color};--delay:{delay}s"></i>'
+            )
+        fireworks.append("</span>")
+    return f'<div class="fireworks-overlay" aria-hidden="true">{"".join(fireworks)}</div>'
+
+
 def setup_page() -> None:
     st.set_page_config(
         page_title="Món Quà Nhỏ Dành Cho Em ❤️",
@@ -162,6 +197,7 @@ def setup_page() -> None:
                 radial-gradient(ellipse at 100% 12%, rgba(255,218,231,.72), transparent 30%),
                 linear-gradient(145deg, #fffaf8 0%, #fff3f5 54%, #f9e5ed 100%);
             color: var(--ink);
+            overflow-x: hidden;
         }
         .opening-stage {
             min-height: 62vh; display: grid; place-items: center; text-align: center;
@@ -305,6 +341,76 @@ def setup_page() -> None:
             font-size: 2.5rem; opacity: .98; text-shadow: 0 0 14px #fff, 0 0 32px #ff3f89, 0 0 55px #ffb0ce;
             animation: sparkle .7s ease-in-out infinite alternate;
         }
+        .block-container:has(.new-year-page) { z-index: 3; }
+        .fireworks-overlay {
+            position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none;
+        }
+        .firework-rocket {
+            position: absolute; left: var(--x); bottom: -8px; width: 3px; height: 82px;
+            border-radius: 50%; opacity: 0;
+            background: linear-gradient(to top, transparent, var(--rocket-color), #fff);
+            filter: drop-shadow(0 0 7px var(--rocket-color));
+            animation: rocket-rise 4.2s ease-out var(--delay) infinite;
+        }
+        .firework-burst { position: absolute; left: var(--x); top: var(--y); width: 1px; height: 1px; }
+        .firework-particle {
+            position: absolute; left: 0; top: 0; width: 5px; height: 5px;
+            border-radius: 50%; opacity: 0; background: var(--particle-color);
+            box-shadow: 0 0 9px 2px var(--particle-color);
+            animation: firework-explode 4.2s ease-out var(--delay) infinite;
+        }
+        .new-year-page {
+            position: relative; z-index: 1; display: grid; min-height: 500px; place-items: center;
+            overflow: hidden; padding: clamp(1.5rem, 5vw, 3.5rem);
+            border: 1px solid rgba(255,255,255,.32); border-radius: 32px; text-align: center;
+            color: #fff8f1;
+            background:
+                radial-gradient(circle at 50% 0%, rgba(119,87,176,.56), transparent 43%),
+                linear-gradient(145deg, #121a3b 0%, #21173f 52%, #572448 100%);
+            box-shadow: 0 24px 70px rgba(34,20,57,.25);
+        }
+        .new-year-page::before, .new-year-page::after {
+            content: '✦  ·  ✧  ·  ✦'; position: absolute; color: rgba(255,226,164,.74);
+            letter-spacing: 1.4rem; pointer-events: none;
+        }
+        .new-year-page::before { top: 10%; left: 4%; }
+        .new-year-page::after { right: 3%; bottom: 10%; }
+        .new-year-content { position: relative; z-index: 3; width: min(100%, 760px); }
+        .new-year-kicker {
+            display: inline-block; margin-bottom: 1rem; padding: .45rem .8rem;
+            border: 1px solid rgba(255,225,164,.35); border-radius: 999px;
+            color: #ffe5a8; background: rgba(255,255,255,.08);
+            font-size: .78rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+        }
+        .new-year-page h1 {
+            margin: .2rem 0 1rem; color: #fff8ef; font-size: clamp(2.3rem, 7vw, 4.8rem);
+            line-height: 1.12; text-shadow: 0 4px 30px rgba(255,192,109,.3);
+        }
+        .new-year-page h1 span {
+            display: inline-block; color: #ffd675; font-size: 1.28em;
+            text-shadow: 0 0 28px rgba(255,197,91,.58);
+        }
+        .new-year-intro { margin: 0 0 1.5rem; color: #ead9ef; font-size: 1.05rem; }
+        .new-year-wish {
+            margin: 0 auto; padding: clamp(1.15rem, 3vw, 1.8rem);
+            border: 1px solid rgba(255,255,255,.19); border-radius: 22px;
+            color: #fff9f3; background: rgba(255,255,255,.09);
+            box-shadow: 0 16px 42px rgba(5,8,28,.16); line-height: 1.9;
+            backdrop-filter: blur(8px);
+        }
+        .new-year-signature { margin-top: 1.2rem; color: #ffd98a; font-weight: 700; }
+        @keyframes rocket-rise {
+            0%, 5% { transform: translateY(0); opacity: 0; height: 0; }
+            10% { opacity: 1; height: 82px; }
+            34% { transform: translateY(var(--rise)); opacity: 1; height: 82px; }
+            39%, 100% { transform: translateY(var(--rise)); opacity: 0; height: 0; }
+        }
+        @keyframes firework-explode {
+            0%, 39% { transform: translate(0, 0) scale(.1); opacity: 0; }
+            45% { transform: translate(0, 0) scale(1.25); opacity: 1; }
+            73% { transform: translate(var(--dx), var(--dy)) scale(.8); opacity: .95; }
+            100% { transform: translate(var(--dx-end), var(--dy-end)) scale(0); opacity: 0; }
+        }
         .stApp > header, .block-container { position: relative; z-index: 1; }
         div[data-testid="stRadio"] > label { display: none; }
         div[data-testid="stRadio"] div[role="radiogroup"] {
@@ -358,10 +464,13 @@ def setup_page() -> None:
             .flower-heart { right: -.7rem; bottom: -2.7rem; width: 130px; height: 110px; }
             .gift-card { padding: 1.2rem; border-radius: 20px; }
             .opening-stage { min-height: 56vh; border-radius: 24px; }
+            .new-year-page { min-height: 440px; border-radius: 24px; padding: 1.25rem; }
+            .new-year-intro { font-size: .95rem; }
             div[data-testid="stRadio"] div[role="radiogroup"] { border-radius: 14px; }
         }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+            .fireworks-overlay { display: none; }
         }
         @keyframes float-heart { 0% { transform: translateY(0) rotate(0) scale(.65); opacity: 0; }
             12% { opacity: .9; } 80% { opacity: .75; } 100% { transform: translateY(-115vh) rotate(35deg) scale(1.25); opacity: 0; } }
@@ -747,6 +856,7 @@ def render_navigation() -> None:
         "album": "📷 Album",
         "chat": "💬 Nhắn tin",
         "ending": "🌷 Lời kết",
+        "new_year": "🎆 Năm mới 2027",
     }
     if not st.session_state.gift_opened:
         labels = {"welcome": "🎁 Mở quà"}
@@ -1007,6 +1117,28 @@ def render_ending() -> None:
         st.rerun()
 
 
+def render_new_year() -> None:
+    st.markdown(build_fireworks(), unsafe_allow_html=True)
+    st.markdown(
+        '<section class="new-year-page"><div class="new-year-content">'
+        '<div class="new-year-kicker">✨ Một khởi đầu rực rỡ ✨</div>'
+        '<h1>Chúc mừng năm mới<br><span>2027</span></h1>'
+        '<p class="new-year-intro">Năm mới sang, gửi em ngàn điều thương mến 💛</p>'
+        f'<div class="new-year-wish">Chúc <strong>{escape(st.session_state.recipient)}</strong> '
+        'một năm 2027 thật nhiều sức khỏe, bình an và những niềm vui bất ngờ. '
+        'Mong mỗi ước mơ của em đều có cơ hội nở hoa, mỗi ngày đều có điều khiến em mỉm cười, '
+        'và mọi cố gắng đều được đền đáp xứng đáng. Cảm ơn em đã làm những ngày tháng của anh '
+        'trở nên rực rỡ hơn. Mong năm mới này, anh vẫn được cùng em sẻ chia thật nhiều khoảnh '
+        'khắc đẹp. Chúc mừng năm mới, anh thương em! 🎇💖</div>'
+        f'<div class="new-year-signature">Thương gửi em, {escape(st.session_state.sender)} 💌</div>'
+        '</div></section>',
+        unsafe_allow_html=True,
+    )
+    if st.button("🎁 Trở về món quà", type="primary", use_container_width=True):
+        go_to("welcome")
+        st.rerun()
+
+
 def main() -> None:
     setup_page()
     initialize_state()
@@ -1020,6 +1152,7 @@ def main() -> None:
         "album": render_album,
         "chat": render_chat,
         "ending": render_ending,
+        "new_year": render_new_year,
     }
     pages[st.session_state.page]()
 
