@@ -1563,9 +1563,9 @@ def render_chat() -> None:
         "Viết tin nhắn...",
         key="chat_draft",
         height=88,
-        placeholder="Viết lời yêu thương của bạn...",
+        placeholder="Viết tin nhắn",
     )
-    st.caption("Chọn icon dễ thương để chèn vào tin nhắn")
+    st.caption("Chọn icon chèn vào tin nhắn")
     with st.container(key="chat_emoji_picker"):
         for row_start in range(0, len(CHAT_EMOJIS), 4):
             emoji_columns = st.columns(4)
